@@ -458,6 +458,15 @@
       </div>
 
       <div class="side-label"><i class="bi bi-sliders me-1"></i> Filtros de análise</div>
+
+      <div class="filter-block" id="networkFilterBlock" hidden>
+        <label class="filter-label" for="networkFilter">Rede / Segmento</label>
+        <select class="form-select" id="networkFilter">
+          <option value="contratada">Creches Contratadas</option>
+          <option value="municipal">Escolas Municipais</option>
+        </select>
+      </div>
+
       <div class="filter-row">
         <div class="filter-block">
           <label class="filter-label" for="schoolFilter">Escola / Local</label>
@@ -698,6 +707,15 @@
     const SESSION_KEY = "ami-session";
     const SIDEBAR_KEY = "ami-sidebar-collapsed";
 
+    /* ===== ABAS DO ARQUIVO bd_ami.xlsx ===== */
+    const SHEET_CONTRATADA = "contratada";
+    const SHEET_MUNICIPAL  = "municipal";
+    const DEFAULT_SHEET    = SHEET_CONTRATADA;
+    const SHEET_LABELS = {
+      [SHEET_CONTRATADA]: "Creches Contratadas",
+      [SHEET_MUNICIPAL]:  "Escolas Municipais"
+    };
+
     /* PATCH 5: 1000px (margem segura em A4 paisagem) */
     const REPORT_WIDTH = 1000;
 
@@ -709,6 +727,10 @@
     let currentFileName = FILE_NAME;
     let session = null;
     let loginUsers = [];
+
+    /* ===== ESTADO — abas ===== */
+    let recordsBySheet = { [SHEET_CONTRATADA]: [], [SHEET_MUNICIPAL]: [] };
+    let activeSheet = DEFAULT_SHEET;
 
     /* ============================================================
        HELPERS
@@ -937,12 +959,14 @@
         $("userName").textContent = "Administrador";
         chip.classList.add("master");
         chip.title = "Sessão de administrador · acesso a todas as escolas";
-        $("sideNote").innerHTML = '<i class="bi bi-shield-lock me-1"></i> Modo administrador: todos os filtros estão liberados.';
+        $("sideNote").innerHTML = '<i class="bi bi-shield-lock me-1"></i> Modo administrador: selecione a rede (Contratada ou Municipal) e depois a escola/turma.';
+        $("networkFilterBlock").hidden = false;
       } else {
         $("userName").textContent = session.escola || session.inep;
         chip.classList.remove("master");
         chip.title = `INEP: ${session.inep} · ${session.escola}`;
         $("sideNote").innerHTML = '<i class="bi bi-lock me-1"></i> Acesso restrito à sua escola. O filtro de escola está bloqueado e a lista de turmas mostra apenas as suas.';
+        $("networkFilterBlock").hidden = true;
       }
 
       initSidebar();
@@ -966,6 +990,17 @@
         }
       }
       return "";
+    }
+
+    function findSheet(workbook, targetName) {
+      const target = normalizeHeader(targetName);
+      const name = workbook.SheetNames.find(n => normalizeHeader(n) === target);
+      if (!name) {
+        throw new Error(
+          `Aba "${targetName}" não encontrada. Abas disponíveis: ${workbook.SheetNames.join(", ")}.`
+        );
+      }
+      return workbook.Sheets[name];
     }
 
     function normalizeRows(jsonRows) {
@@ -1243,22 +1278,65 @@
       try {
         const buffer = await fetchArrayBuffer(FILE_NAME);
         const workbook = XLSX.read(buffer, { type: "array" });
-        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        records = normalizeRows(XLSX.utils.sheet_to_json(sheet, { defval: "" }));
+
+        const sheetContratada = findSheet(workbook, SHEET_CONTRATADA);
+        const sheetMunicipal  = findSheet(workbook, SHEET_MUNICIPAL);
+
+        const rowsContratada = XLSX.utils.sheet_to_json(sheetContratada, { defval: "" });
+        const rowsMunicipal  = XLSX.utils.sheet_to_json(sheetMunicipal,  { defval: "" });
+
+        if (!rowsContratada.length && !rowsMunicipal.length) {
+          throw new Error("Ambas as abas (contratada e municipal) estão vazias.");
+        }
+
+        recordsBySheet[SHEET_CONTRATADA] = rowsContratada.length ? normalizeRows(rowsContratada) : [];
+        recordsBySheet[SHEET_MUNICIPAL]  = rowsMunicipal.length  ? normalizeRows(rowsMunicipal)  : [];
+
+        const isAdmin = session?.role === "master";
+        const networkBlock  = $("networkFilterBlock");
+        const networkSelect = $("networkFilter");
+
+        if (isAdmin) {
+          networkBlock.hidden = false;
+          const wanted = networkSelect.value || DEFAULT_SHEET;
+          activeSheet = (wanted === SHEET_MUNICIPAL) ? SHEET_MUNICIPAL : SHEET_CONTRATADA;
+          networkSelect.value = activeSheet;
+        } else {
+          networkBlock.hidden = true;
+          const escola = (session?.escola || "").toLowerCase();
+          const inContratada = recordsBySheet[SHEET_CONTRATADA]
+            .some(r => r.LOCAL.toLowerCase() === escola);
+          const inMunicipal  = recordsBySheet[SHEET_MUNICIPAL]
+            .some(r => r.LOCAL.toLowerCase() === escola);
+
+          if (inContratada)      activeSheet = SHEET_CONTRATADA;
+          else if (inMunicipal)  activeSheet = SHEET_MUNICIPAL;
+          else                   activeSheet = DEFAULT_SHEET;
+        }
+
+        records = recordsBySheet[activeSheet] || [];
         currentFileName = FILE_NAME;
         populateSchools();
         render();
 
+        const totalContratada = recordsBySheet[SHEET_CONTRATADA].length;
+        const totalMunicipal  = recordsBySheet[SHEET_MUNICIPAL].length;
+        const totalGeral      = totalContratada + totalMunicipal;
+        const sheetLabel      = SHEET_LABELS[activeSheet] || activeSheet;
         const roleInfo = session?.role === "master"
           ? " · modo administrador"
           : session?.role === "school"
             ? ` · ${session.escola}`
             : "";
+
         setStatus(
-          `Base carregada: ${currentFileName} · ${records.length} registros · ${new Set(records.map(r => r.LOCAL)).size} escolas${roleInfo}.`,
+          `Base carregada: ${currentFileName} · ${totalGeral} registros totais ` +
+          `(${totalContratada} em "${SHEET_LABELS[SHEET_CONTRATADA]}" + ${totalMunicipal} em "${SHEET_LABELS[SHEET_MUNICIPAL]}") · ` +
+          `Exibindo ${sheetLabel}: ${records.length} registros · ` +
+          `${new Set(records.map(r => r.LOCAL)).size} escolas${roleInfo}.`,
           "success"
         );
-        console.log(`[AMI] ${FILE_NAME} carregado com sucesso: ${records.length} registros.`);
+        console.log(`[AMI] ${FILE_NAME}: contratada=${totalContratada}, municipal=${totalMunicipal}, ativo=${activeSheet}.`);
       } catch (error) {
         const msg = explainLoadError(error, FILE_NAME);
         setStatus(msg, "error");
@@ -1404,36 +1482,30 @@
       }
     }
 
-        async function captureChartsForPDF() {
+    async function captureChartsForPDF() {
       const countWrap = $("countChart") ? $("countChart").parentElement : null;
       const percentWrap = $("percentChartWrap");
       const origCount = countWrap ? countWrap.style.height : "";
       const origPercent = percentWrap ? percentWrap.style.height : "";
 
       try {
-        // Força altura compacta para caber na folha 1
         if (countWrap) countWrap.style.height = "280px";
         if (percentWrap) percentWrap.style.height = "280px";
 
-        // resize + update("none") garante que o canvas seja redesenhado
         if (countChart) { countChart.resize(); countChart.update("none"); }
         if (percentChart) { percentChart.resize(); percentChart.update("none"); }
 
-        // Aguarda reflow completo
         await new Promise(r => setTimeout(r, 700));
 
-        // Captura cada gráfico individualmente
         const countImg = safeChartImage(countChart);
         const percentImg = safeChartImage(percentChart);
 
-        // Diagnóstico: garante que ambos têm conteúdo
         console.log(`[AMI] Charts capturados: count=${countImg.length}b, percent=${percentImg.length}b`);
         if (!countImg) console.warn("[AMI] Gráfico 1 vazio!");
         if (!percentImg) console.warn("[AMI] Gráfico 2 vazio!");
 
         return { countImg, percentImg };
       } finally {
-        // Restaura alturas originais
         if (countWrap) countWrap.style.height = origCount;
         if (percentWrap) percentWrap.style.height = origPercent;
         if (countChart) countChart.resize();
@@ -1481,7 +1553,6 @@
 
       const wrap = document.createElement("div");
       wrap.id = "pdfReport";
-      /* PATCH 6: padding, margin 0 auto, text-rendering geometricPrecision */
       wrap.style.cssText = `
         width: ${REPORT_WIDTH}px; background: #ffffff; padding: 16px 22px;
         box-sizing: border-box;
@@ -1494,7 +1565,6 @@
       wrap.innerHTML = `
         <style>
           #pdfReport * { box-sizing: border-box; }
-          /* PATCH 4: text-rendering + text-shadow none em tudo */
           #pdfReport, #pdfReport * {
             text-rendering: geometricPrecision;
             -webkit-font-smoothing: antialiased;
@@ -1593,7 +1663,6 @@
             border: 1px solid #e2e8f0;
           }
           #pdfReport .rpt-table thead { background: #14233b; color: #ffffff; }
-          /* PATCH 4: letter-spacing 0 + text-shadow none nos th */
           #pdfReport .rpt-table th {
             padding: 8px 10px; text-align: left; font-size: 8.5px;
             text-transform: uppercase;
@@ -1708,7 +1777,7 @@
       return wrap;
     }
 
-        async function generatePDFReport() {
+    async function generatePDFReport() {
       if (!records.length) {
         setStatus("Carregue a base de dados antes de gerar o relatório.", "error");
         return;
@@ -1734,26 +1803,20 @@
       let host = null;
 
       try {
-        // 1) Captura dos gráficos (UI ainda visível)
         const { countImg, percentImg } = await captureChartsForPDF();
 
-        // 2) Build do relatório com os dados já em memória
         const reportEl = buildReportElement(countImg, percentImg);
 
-        // 3) ESCONDE TODA A UI: sidebar sai junto com appShell
         appShell.style.setProperty("display", "none", "important");
         loginScreen.style.setProperty("display", "none", "important");
         loadingOverlay.classList.add("show");
 
-        // 4) Força scroll para 0,0 (evita offset do html2canvas)
         window.scrollTo(0, 0);
         document.documentElement.scrollTop = 0;
         document.body.scrollTop = 0;
 
-        // 5) Aguarda o browser recalcular o layout (appShell removida)
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-        // 6) Cria host absoluto em 0,0 do body
         host = document.createElement("div");
         host.id = "pdfReportHost";
         host.style.cssText = `
@@ -1770,7 +1833,6 @@
         host.appendChild(reportEl);
         document.body.appendChild(host);
 
-        // 7) Fonts + imagens
         if (document.fonts && document.fonts.ready) {
           try { await document.fonts.ready; } catch (_) {}
         }
@@ -1781,10 +1843,8 @@
             : new Promise(r => { img.onload = img.onerror = r; })
         ));
 
-        // 8) Settle time
         await new Promise(r => setTimeout(r, 700));
 
-        // 9) Diagnóstico preciso
         const rect = reportEl.getBoundingClientRect();
         console.log(`[AMI] Report rect: ${rect.width}×${rect.height} at (${rect.left}, ${rect.top})`);
         console.log(`[AMI] Gráficos: count=${countImg.length}b, percent=${percentImg.length}b, ` +
@@ -1797,12 +1857,10 @@
           console.warn(`[AMI] AVISO: relatório não está em (0,0) - está em (${rect.left}, ${rect.top})`);
         }
 
-        // 10) Nome do arquivo
         const schoolName = getReportSchoolName();
         const dateStr = new Date().toISOString().slice(0, 10);
         const fileName = `relatorio_AMI_${slugify(schoolName)}_${dateStr}.pdf`;
 
-        // 11) Opções do html2pdf
         const opt = {
           margin: [8, 6, 8, 6],
           filename: fileName,
@@ -1821,7 +1879,6 @@
             windowWidth: REPORT_WIDTH,
             windowHeight: rect.height,
             onclone: (clonedDoc) => {
-              // Esconde TUDO que não é relatório no clone
               ["appShell", "loginScreen", "loadingOverlay"].forEach(id => {
                 const el = clonedDoc.getElementById(id);
                 if (el) el.style.setProperty("display", "none", "important");
@@ -1831,7 +1888,6 @@
               const skip = clonedDoc.querySelector(".skip-link");
               if (skip) skip.style.setProperty("display", "none", "important");
 
-              // Mantém o host no canto superior esquerdo absoluto
               const hst = clonedDoc.getElementById("pdfReportHost");
               if (hst) {
                 hst.style.setProperty("position", "absolute", "important");
@@ -1847,7 +1903,6 @@
                 hst.style.setProperty("z-index", "999999", "important");
               }
 
-              // Body sem margem/padding no clone
               const b = clonedDoc.body;
               if (b) {
                 b.style.setProperty("margin", "0", "important");
@@ -1862,7 +1917,6 @@
           }
         };
 
-        // 12) Gera o PDF
         await html2pdf().set(opt).from(reportEl).save();
         setStatus("Relatório PDF gerado com sucesso.", "success");
         console.log(`[AMI] PDF OK: ${fileName} — folha 1 = cabeçalho+KPIs+gráficos | folha 2 = tabela`);
@@ -1870,7 +1924,6 @@
         console.error("[AMI] Erro ao gerar PDF:", err);
         setStatus("Não foi possível gerar o PDF. " + (err?.message || "Ver console (F12)."), "error");
       } finally {
-        // Restaura TODO o estado
         if (host) host.remove();
         appShell.setAttribute("style", savedAppStyle);
         loginScreen.setAttribute("style", savedLoginStyle);
@@ -1880,7 +1933,7 @@
         btn.innerHTML = originalHTML;
       }
     }
-    
+
     /* ============================================================
        EVENTOS
        ============================================================ */
@@ -1892,6 +1945,20 @@
       $("appShell").classList.add("sidebar-collapsed");
       localStorage.setItem(SIDEBAR_KEY, "1");
       updateHamburgerAria();
+    });
+
+    $("networkFilter").addEventListener("change", () => {
+      if (!session || session.role !== "master") return;
+      const value = $("networkFilter").value;
+      activeSheet = (value === SHEET_MUNICIPAL) ? SHEET_MUNICIPAL : SHEET_CONTRATADA;
+      records = recordsBySheet[activeSheet] || [];
+      populateSchools();
+      render();
+      setStatus(
+        `Exibindo ${SHEET_LABELS[activeSheet]} · ${records.length} registros · ` +
+        `${new Set(records.map(r => r.LOCAL)).size} escolas.`,
+        "info"
+      );
     });
 
     $("schoolFilter").addEventListener("change", () => { populateClasses(); render(); });
