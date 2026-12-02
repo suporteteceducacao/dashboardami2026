@@ -254,7 +254,7 @@
     .section-heading { font-size: 1rem; font-weight: 800; margin: 0; }
     .section-caption { color: var(--muted); font-size: .78rem; margin-top: .2rem; }
 
-    .kpi-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
+    .kpi-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
       gap: .9rem; margin: 1rem 0 1.4rem; }
     .kpi-card, .chart-card, .table-card {
       background: var(--card); border: 1px solid var(--line);
@@ -559,13 +559,24 @@
           <div class="kpi-pct" id="kpiCriticalPct" style="color:#9a7608">—<span>do total</span></div>
         </article>
 
-        <article class="kpi-card" style="--tint:#e8f6ee" aria-label="Estudantes em nível intermediário e desejável">
+        <!-- NOVO CARD: Intermediário (separado) -->
+        <article class="kpi-card" style="--tint:#e8f6ee" aria-label="Estudantes em nível intermediário">
           <div class="kpi-top">
-            <div class="kpi-label">Intermediário + desejável</div>
-            <div class="kpi-icon" style="background:#e8f6ee;color:var(--green)" aria-hidden="true"><i class="bi bi-check2-circle"></i></div>
+            <div class="kpi-label">Intermediário</div>
+            <div class="kpi-icon" style="background:#e8f6ee;color:#3d8b5e" aria-hidden="true"><i class="bi bi-check2-circle"></i></div>
           </div>
-          <div class="kpi-value" id="kpiPositive" style="color:var(--green)">—</div>
-          <div class="kpi-pct" id="kpiPositivePct" style="color:var(--green)">—<span>do total</span></div>
+          <div class="kpi-value" id="kpiIntermediate" style="color:#3d8b5e">—</div>
+          <div class="kpi-pct" id="kpiIntermediatePct" style="color:#3d8b5e">—<span>do total</span></div>
+        </article>
+
+        <!-- NOVO CARD: Desejável (separado) -->
+        <article class="kpi-card" style="--tint:#d4eddc" aria-label="Estudantes em nível desejável">
+          <div class="kpi-top">
+            <div class="kpi-label">Desejável</div>
+            <div class="kpi-icon" style="background:#d4eddc;color:var(--green)" aria-hidden="true"><i class="bi bi-trophy-fill"></i></div>
+          </div>
+          <div class="kpi-value" id="kpiDesirable" style="color:var(--green)">—</div>
+          <div class="kpi-pct" id="kpiDesirablePct" style="color:var(--green)">—<span>do total</span></div>
         </article>
       </section>
 
@@ -1253,8 +1264,12 @@
       $("kpiBelowPct").innerHTML = `${pct(totals[0], total)}<span>do total</span>`;
       $("kpiCritical").textContent = fmt(totals[1]);
       $("kpiCriticalPct").innerHTML = `${pct(totals[1], total)}<span>do total</span>`;
-      $("kpiPositive").textContent = fmt(totals[2] + totals[3]);
-      $("kpiPositivePct").innerHTML = `${pct(totals[2] + totals[3], total)}<span>do total</span>`;
+
+      /* NOVO: separação dos cards intermediário / desejável */
+      $("kpiIntermediate").textContent = fmt(totals[2]);
+      $("kpiIntermediatePct").innerHTML = `${pct(totals[2], total)}<span>do total</span>`;
+      $("kpiDesirable").textContent = fmt(totals[3]);
+      $("kpiDesirablePct").innerHTML = `${pct(totals[3], total)}<span>do total</span>`;
 
       $("selectionCaption").textContent = `${school || "Todas as escolas"} · ${turma || "Todas as turmas"}`;
       $("recordCount").textContent = `${filteredRecords.length} registro(s) · ${schoolCount} escola(s)`;
@@ -1524,6 +1539,7 @@
 
       console.log(`[AMI] Gráficos recebidos: count=${countImg.length}b, percent=${percentImg.length}b`);
 
+      /* NOVO: 5 KPIs — intermediário e desejável separados */
       const kpis = [
         { label: "Total de estudantes", value: fmt(total),
           pct: `${schoolCount} ${schoolCount === 1 ? "escola" : "escolas"}`,
@@ -1532,8 +1548,10 @@
           pct: `${pct(totals[0], total)} do total`, color: "#d93b3b" },
         { label: "Nível crítico", value: fmt(totals[1]),
           pct: `${pct(totals[1], total)} do total`, color: "#9a7608" },
-        { label: "Intermediário + desejável", value: fmt(totals[2] + totals[3]),
-          pct: `${pct(totals[2] + totals[3], total)} do total`, color: "#0f5e3c" }
+        { label: "Intermediário", value: fmt(totals[2]),
+          pct: `${pct(totals[2], total)} do total`, color: "#3d8b5e" },
+        { label: "Desejável", value: fmt(totals[3]),
+          pct: `${pct(totals[3], total)} do total`, color: "#0f5e3c" }
       ];
 
       const rows = filteredRecords.length
@@ -1618,7 +1636,7 @@
           }
           #pdfReport .rpt-section-title:first-of-type { margin-top: 0; }
           #pdfReport .rpt-kpi-grid {
-            display: grid; grid-template-columns: repeat(4, 1fr);
+            display: grid; grid-template-columns: repeat(5, 1fr);
             gap: 9px; margin-bottom: 6px;
           }
           #pdfReport .rpt-kpi {
