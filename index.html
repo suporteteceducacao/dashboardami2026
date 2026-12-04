@@ -1014,10 +1014,10 @@
             SENHA: cleanText(o.SENHA)
           };
         }).filter(u => u.INEP);
-        console.log(`[AMI] ${LOGIN_FILE} carregado: ${loginUsers.length} usuário(s).`);
+        console.log(`[AMI] ${LOGIN_FILE} carregado com sucesso: ${loginUsers.length} usuário(s).`);
         return true;
       } catch (err) {
-        console.warn(`[AMI] Falha ao carregar ${LOGIN_FILE}:`, err);
+        console.error(`[AMI] Erro ao carregar ${LOGIN_FILE}:`, err);
         return false;
       }
     }
@@ -1026,15 +1026,16 @@
       const user = cleanText(userInput);
       const pass = String(passInput ?? "");
 
-      // Validação do Admin independente de carregar arquivo de escolas
+      // 1. Validação interna do Administrador
       if (user.toLowerCase() === MASTER_USER.toLowerCase() && pass === MASTER_PASS) {
         return { ok: true, session: { role: "master", inep: MASTER_USER, escola: null } };
       }
 
+      // 2. Validação baseada na planilha login.xlsx para as Escolas
       const u = loginUsers.find(x => x.INEP.toLowerCase() === user.toLowerCase());
-      if (!u) return { ok: false, msg: "Usuário/INEP não encontrado na base de acesso." };
-      if (!u.ESCOLA) return { ok: false, msg: "Usuário sem escola associada. Contate o administrador." };
-      if ((u.SENHA || "") !== pass) return { ok: false, msg: "Senha incorreta." };
+      if (!u) return { ok: false, msg: "Usuário/INEP não encontrado na base de acesso de escolas." };
+      if (!u.ESCOLA) return { ok: false, msg: "Escola sem nome associado no cadastro. Contate o administrador." };
+      if (String(u.SENHA || "").trim() !== pass.trim()) return { ok: false, msg: "Senha incorreta para esta escola." };
 
       return { ok: true, session: { role: "school", inep: u.INEP, escola: u.ESCOLA } };
     }
@@ -1048,10 +1049,10 @@
       btn.innerHTML = '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Validando...';
 
       try {
-        // 1. TENTA O LOGIN DE ADMIN PRIMEIRO (Não depende do login.xlsx)
         const userInput = $("loginUser").value;
         const passInput = $("loginPass").value;
 
+        // Se for admin, valida direto sem precisar checar a planilha de escolas
         if (cleanText(userInput).toLowerCase() === MASTER_USER.toLowerCase() && passInput === MASTER_PASS) {
           session = { role: "master", inep: MASTER_USER, escola: null };
           sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -1059,9 +1060,14 @@
           return;
         }
 
-        // 2. SE NÃO FOR ADMIN, CARREGA A PLANILHA DE ESCOLAS SE AINDA NÃO ESTIVER CARREGADA
+        // Garante que a planilha de login está carregada para validar as escolas
         if (!loginUsers.length) {
-          await loadLoginSheet();
+          const success = await loadLoginSheet();
+          if (!success) {
+            errEl.innerHTML = `<i class="bi bi-x-circle" aria-hidden="true"></i><span>Erro ao carregar o arquivo <strong>${LOGIN_FILE}</strong>. Verifique se ele está na mesma pasta.</span>`;
+            errEl.hidden = false;
+            return;
+          }
         }
 
         const result = tryLogin(userInput, passInput);
@@ -2160,10 +2166,10 @@
       const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
       applyTheme(savedTheme || (prefersDark ? "dark" : "light"));
       applyDyslexia(localStorage.getItem("ami-dyslexia") === "1");
-      applyFontSize(localStorage.getItem("ami-fs") === "1");
+      applyFontSize(localStorage.getItem("ami-fs") || "md");
 
-      // Pré-carrega o login.xlsx em segundo plano sem bloquear o admin
-      loadLoginSheet();
+      // Carrega o arquivo de login na inicialização para popular os dados das escolas
+      await loadLoginSheet();
 
       const saved = sessionStorage.getItem(SESSION_KEY);
       if (saved) {
