@@ -344,8 +344,20 @@
       transition: opacity .28s ease;
     }
 
+    /* Admin-only helper for tabs */
+    .admin-only[hidden] { display: none !important; }
+
+    /* NAVEGAÇÃO POR ABAS DO ADMINISTRADOR */
+    .nav-tabs { border-bottom: 2px solid var(--line); margin-bottom: 1.4rem; gap: .5rem; }
+    .nav-tabs .nav-link {
+      font-weight: 700; color: var(--muted); border: 0; border-bottom: 3px solid transparent;
+      padding: .75rem 1.2rem; border-radius: .6rem .6rem 0 0; transition: all .2s;
+    }
+    .nav-tabs .nav-link:hover { color: var(--ink); background: rgba(66,100,198,.05); }
+    .nav-tabs .nav-link.active { color: var(--blue); background: var(--card); border-bottom: 3px solid var(--blue); }
+
     /* ============================================================
-       PATCH 1 — Host do PDF sem !important/height/overflow fixos
+       PDF Host
        ============================================================ */
     #pdfReportHost {
       position: absolute;
@@ -523,130 +535,174 @@
         <span>Carregando a base de dados bd_ami.xlsx...</span>
       </div>
 
-      <div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
-        <div>
-          <div class="section-heading">Resumo dos resultados</div>
-          <div class="section-caption" id="selectionCaption">Todas as escolas · Todas as turmas</div>
+      <!-- NAVEGAÇÃO POR ABAS DO ADMINISTRADOR -->
+      <ul class="nav nav-tabs admin-only" id="adminTabs" role="tablist" hidden>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link active" id="tab-dash-btn" data-bs-toggle="tab" data-bs-target="#pane-dash" type="button" role="tab">
+            <i class="bi bi-speedometer2 me-1"></i> Painel de Indicadores
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link text-danger" id="tab-logs-btn" data-bs-toggle="tab" data-bs-target="#pane-logs" type="button" role="tab">
+            <i class="bi bi-shield-lock-fill me-1"></i> Monitor de Acessos (Segmentado)
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content" id="adminTabContent">
+        <!-- ABA 1: DASHBOARD PRINCIPAL -->
+        <div class="tab-pane fade show active" id="pane-dash" role="tabpanel">
+          <div class="d-flex justify-content-between align-items-end flex-wrap gap-2">
+            <div>
+              <div class="section-heading">Resumo dos resultados</div>
+              <div class="section-caption" id="selectionCaption">Todas as escolas · Todas as turmas</div>
+            </div>
+            <div class="section-caption" id="recordCount">Aguardando dados</div>
+          </div>
+
+          <section class="kpi-grid" aria-label="Indicadores principais">
+            <article class="kpi-card" style="--tint:#eaf0ff" aria-label="Total de estudantes">
+              <div class="kpi-top">
+                <div class="kpi-label">Total de estudantes</div>
+                <div class="kpi-icon" style="background:#eaf0ff;color:#4264c6" aria-hidden="true"><i class="bi bi-people-fill"></i></div>
+              </div>
+              <div class="kpi-value" id="kpiTotal">—</div>
+              <div class="kpi-pct" id="kpiSchools" style="color:#4264c6">—<span>escolas</span></div>
+            </article>
+
+            <article class="kpi-card" style="--tint:#ffefee" aria-label="Estudantes abaixo do crítico">
+              <div class="kpi-top">
+                <div class="kpi-label">Abaixo do crítico</div>
+                <div class="kpi-icon" style="background:#ffefee;color:var(--red)" aria-hidden="true"><i class="bi bi-graph-down-arrow"></i></div>
+              </div>
+              <div class="kpi-value" id="kpiBelow" style="color:var(--red)">—</div>
+              <div class="kpi-pct" id="kpiBelowPct" style="color:var(--red)">—<span>do total</span></div>
+            </article>
+
+            <article class="kpi-card" style="--tint:#fff7e0" aria-label="Estudantes em nível crítico">
+              <div class="kpi-top">
+                <div class="kpi-label">Nível crítico</div>
+                <div class="kpi-icon" style="background:#fff7e0;color:#9a7608" aria-hidden="true"><i class="bi bi-exclamation-triangle-fill"></i></div>
+              </div>
+              <div class="kpi-value" id="kpiCritical" style="color:#9a7608">—</div>
+              <div class="kpi-pct" id="kpiCriticalPct" style="color:#9a7608">—<span>do total</span></div>
+            </article>
+
+            <article class="kpi-card" style="--tint:#e8f6ee" aria-label="Estudantes em nível intermediário">
+              <div class="kpi-top">
+                <div class="kpi-label">Intermediário</div>
+                <div class="kpi-icon" style="background:#e8f6ee;color:#3d8b5e" aria-hidden="true"><i class="bi bi-check2-circle"></i></div>
+              </div>
+              <div class="kpi-value" id="kpiIntermediate" style="color:#3d8b5e">—</div>
+              <div class="kpi-pct" id="kpiIntermediatePct" style="color:#3d8b5e">—<span>do total</span></div>
+            </article>
+
+            <article class="kpi-card" style="--tint:#d4eddc" aria-label="Estudantes em nível desejável">
+              <div class="kpi-top">
+                <div class="kpi-label">Desejável</div>
+                <div class="kpi-icon" style="background:#d4eddc;color:var(--green)" aria-hidden="true"><i class="bi bi-trophy-fill"></i></div>
+              </div>
+              <div class="kpi-value" id="kpiDesirable" style="color:var(--green)">—</div>
+              <div class="kpi-pct" id="kpiDesirablePct" style="color:var(--green)">—<span>do total</span></div>
+            </article>
+          </section>
+
+          <section class="charts-grid" aria-label="Gráficos comparativos">
+            <article class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Quantidade por categoria</div>
+                  <div class="chart-subtitle" id="countChartSubtitle">Comparação entre escolas</div>
+                </div>
+                <button class="download-btn" data-download="countChart" aria-label="Baixar gráfico em PNG"><i class="bi bi-download me-1" aria-hidden="true"></i> PNG</button>
+              </div>
+              <div class="legend" aria-label="Legenda dos níveis">
+                <span class="legend-item"><i class="legend-dot" style="background:var(--red)" aria-hidden="true"></i>Abaixo crítico</span>
+                <span class="legend-item"><i class="legend-dot" style="background:var(--yellow)" aria-hidden="true"></i>Crítico</span>
+                <span class="legend-item"><i class="legend-dot" style="background:var(--light-green)" aria-hidden="true"></i>Intermediário</span>
+                <span class="legend-item"><i class="legend-dot" style="background:var(--green)" aria-hidden="true"></i>Desejável</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="countChart" role="img" aria-label="Gráfico de barras verticais com a quantidade de estudantes por nível de aprendizagem"></canvas>
+              </div>
+            </article>
+
+            <article class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Distribuição percentual por nível</div>
+                  <div class="chart-subtitle" id="percentChartSubtitle">Composição de cada escola · 100%</div>
+                </div>
+                <button class="download-btn" data-download="percentChart" aria-label="Baixar gráfico em PNG"><i class="bi bi-download me-1" aria-hidden="true"></i> PNG</button>
+              </div>
+              <div class="legend" aria-label="Legenda dos níveis">
+                <span class="legend-item"><i class="legend-dot" style="background:var(--red)" aria-hidden="true"></i>Abaixo crítico</span>
+                <span class="legend-item"><i class="legend-dot" style="background:var(--yellow)" aria-hidden="true"></i>Crítico</span>
+                <span class="legend-item"><i class="legend-dot" style="background:var(--light-green)" aria-hidden="true"></i>Intermediário</span>
+                <span class="legend-item"><i class="legend-dot" style="background:var(--green)" aria-hidden="true"></i>Desejável</span>
+              </div>
+              <div class="chart-wrap" id="percentChartWrap">
+                <canvas id="percentChart" role="img" aria-label="Gráfico de barras horizontais 100% empilhadas com a distribuição percentual dos níveis por escola"></canvas>
+              </div>
+            </article>
+          </section>
+
+          <section class="table-card" aria-label="Detalhamento dos registros">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <div class="section-heading">Detalhamento dos registros</div>
+                <div class="section-caption">Valores consolidados de acordo com os filtros aplicados</div>
+              </div>
+              <button class="btn-soft" id="exportCsv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Exportar CSV</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table align-middle">
+                <thead>
+                  <tr>
+                    <th scope="col">Escola</th>
+                    <th scope="col">Turma</th>
+                    <th scope="col" class="text-end">Abaixo crítico</th>
+                    <th scope="col" class="text-end">Crítico</th>
+                    <th scope="col" class="text-end">Intermediário</th>
+                    <th scope="col" class="text-end">Desejável</th>
+                    <th scope="col" class="text-end">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dataTable">
+                  <tr><td colspan="7"><div class="empty-state"><i class="bi bi-file-earmark-spreadsheet fs-2 d-block mb-2" aria-hidden="true"></i>Carregando os dados da planilha...</div></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
-        <div class="section-caption" id="recordCount">Aguardando dados</div>
+
+        <!-- ABA 2: MONITOR DE ACESSOS (ADMIN ONLY) -->
+        <div class="tab-pane fade admin-only" id="pane-logs" role="tabpanel" hidden>
+          <div class="table-card">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <div>
+                <h5 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Relatório de Monitoramento de Acessos Segmentados</h5>
+                <small class="text-muted">Registro linha a linha de cada login realizado no sistema (data, hora, usuário/escola), sem acumular contadores</small>
+              </div>
+              <button class="btn-soft btn-sm" onclick="clearAccessLogs()"><i class="bi bi-trash me-1"></i> Limpar Histórico de Acessos</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-striped align-middle">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Data do Acesso</th>
+                    <th>Hora do Acesso</th>
+                    <th>Usuário / INEP</th>
+                    <th>Escola / Perfil Autenticado</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyAccessLogs"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
-
-      <section class="kpi-grid" aria-label="Indicadores principais">
-        <article class="kpi-card" style="--tint:#eaf0ff" aria-label="Total de estudantes">
-          <div class="kpi-top">
-            <div class="kpi-label">Total de estudantes</div>
-            <div class="kpi-icon" style="background:#eaf0ff;color:#4264c6" aria-hidden="true"><i class="bi bi-people-fill"></i></div>
-          </div>
-          <div class="kpi-value" id="kpiTotal">—</div>
-          <div class="kpi-pct" id="kpiSchools" style="color:#4264c6">—<span>escolas</span></div>
-        </article>
-
-        <article class="kpi-card" style="--tint:#ffefee" aria-label="Estudantes abaixo do crítico">
-          <div class="kpi-top">
-            <div class="kpi-label">Abaixo do crítico</div>
-            <div class="kpi-icon" style="background:#ffefee;color:var(--red)" aria-hidden="true"><i class="bi bi-graph-down-arrow"></i></div>
-          </div>
-          <div class="kpi-value" id="kpiBelow" style="color:var(--red)">—</div>
-          <div class="kpi-pct" id="kpiBelowPct" style="color:var(--red)">—<span>do total</span></div>
-        </article>
-
-        <article class="kpi-card" style="--tint:#fff7e0" aria-label="Estudantes em nível crítico">
-          <div class="kpi-top">
-            <div class="kpi-label">Nível crítico</div>
-            <div class="kpi-icon" style="background:#fff7e0;color:#9a7608" aria-hidden="true"><i class="bi bi-exclamation-triangle-fill"></i></div>
-          </div>
-          <div class="kpi-value" id="kpiCritical" style="color:#9a7608">—</div>
-          <div class="kpi-pct" id="kpiCriticalPct" style="color:#9a7608">—<span>do total</span></div>
-        </article>
-
-        <!-- NOVO CARD: Intermediário (separado) -->
-        <article class="kpi-card" style="--tint:#e8f6ee" aria-label="Estudantes em nível intermediário">
-          <div class="kpi-top">
-            <div class="kpi-label">Intermediário</div>
-            <div class="kpi-icon" style="background:#e8f6ee;color:#3d8b5e" aria-hidden="true"><i class="bi bi-check2-circle"></i></div>
-          </div>
-          <div class="kpi-value" id="kpiIntermediate" style="color:#3d8b5e">—</div>
-          <div class="kpi-pct" id="kpiIntermediatePct" style="color:#3d8b5e">—<span>do total</span></div>
-        </article>
-
-        <!-- NOVO CARD: Desejável (separado) -->
-        <article class="kpi-card" style="--tint:#d4eddc" aria-label="Estudantes em nível desejável">
-          <div class="kpi-top">
-            <div class="kpi-label">Desejável</div>
-            <div class="kpi-icon" style="background:#d4eddc;color:var(--green)" aria-hidden="true"><i class="bi bi-trophy-fill"></i></div>
-          </div>
-          <div class="kpi-value" id="kpiDesirable" style="color:var(--green)">—</div>
-          <div class="kpi-pct" id="kpiDesirablePct" style="color:var(--green)">—<span>do total</span></div>
-        </article>
-      </section>
-
-      <section class="charts-grid" aria-label="Gráficos comparativos">
-        <article class="chart-card">
-          <div class="chart-header">
-            <div>
-              <div class="chart-title">Quantidade por categoria</div>
-              <div class="chart-subtitle" id="countChartSubtitle">Comparação entre escolas</div>
-            </div>
-            <button class="download-btn" data-download="countChart" aria-label="Baixar gráfico em PNG"><i class="bi bi-download me-1" aria-hidden="true"></i> PNG</button>
-          </div>
-          <div class="legend" aria-label="Legenda dos níveis">
-            <span class="legend-item"><i class="legend-dot" style="background:var(--red)" aria-hidden="true"></i>Abaixo crítico</span>
-            <span class="legend-item"><i class="legend-dot" style="background:var(--yellow)" aria-hidden="true"></i>Crítico</span>
-            <span class="legend-item"><i class="legend-dot" style="background:var(--light-green)" aria-hidden="true"></i>Intermediário</span>
-            <span class="legend-item"><i class="legend-dot" style="background:var(--green)" aria-hidden="true"></i>Desejável</span>
-          </div>
-          <div class="chart-wrap">
-            <canvas id="countChart" role="img" aria-label="Gráfico de barras verticais com a quantidade de estudantes por nível de aprendizagem"></canvas>
-          </div>
-        </article>
-
-        <article class="chart-card">
-          <div class="chart-header">
-            <div>
-              <div class="chart-title">Distribuição percentual por nível</div>
-              <div class="chart-subtitle" id="percentChartSubtitle">Composição de cada escola · 100%</div>
-            </div>
-            <button class="download-btn" data-download="percentChart" aria-label="Baixar gráfico em PNG"><i class="bi bi-download me-1" aria-hidden="true"></i> PNG</button>
-          </div>
-          <div class="legend" aria-label="Legenda dos níveis">
-            <span class="legend-item"><i class="legend-dot" style="background:var(--red)" aria-hidden="true"></i>Abaixo crítico</span>
-            <span class="legend-item"><i class="legend-dot" style="background:var(--yellow)" aria-hidden="true"></i>Crítico</span>
-            <span class="legend-item"><i class="legend-dot" style="background:var(--light-green)" aria-hidden="true"></i>Intermediário</span>
-            <span class="legend-item"><i class="legend-dot" style="background:var(--green)" aria-hidden="true"></i>Desejável</span>
-          </div>
-          <div class="chart-wrap" id="percentChartWrap">
-            <canvas id="percentChart" role="img" aria-label="Gráfico de barras horizontais 100% empilhadas com a distribuição percentual dos níveis por escola"></canvas>
-          </div>
-        </article>
-      </section>
-
-      <section class="table-card" aria-label="Detalhamento dos registros">
-        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <div class="section-heading">Detalhamento dos registros</div>
-            <div class="section-caption">Valores consolidados de acordo com os filtros aplicados</div>
-          </div>
-          <button class="btn-soft" id="exportCsv"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Exportar CSV</button>
-        </div>
-        <div class="table-responsive">
-          <table class="table align-middle">
-            <thead>
-              <tr>
-                <th scope="col">Escola</th>
-                <th scope="col">Turma</th>
-                <th scope="col" class="text-end">Abaixo crítico</th>
-                <th scope="col" class="text-end">Crítico</th>
-                <th scope="col" class="text-end">Intermediário</th>
-                <th scope="col" class="text-end">Desejável</th>
-                <th scope="col" class="text-end">Total</th>
-              </tr>
-            </thead>
-            <tbody id="dataTable">
-              <tr><td colspan="7"><div class="empty-state"><i class="bi bi-file-earmark-spreadsheet fs-2 d-block mb-2" aria-hidden="true"></i>Carregando os dados da planilha...</div></td></tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
 
       <footer class="footer" role="contentinfo">
         <div>
@@ -717,6 +773,7 @@
     };
     const SESSION_KEY = "ami-session";
     const SIDEBAR_KEY = "ami-sidebar-collapsed";
+    const LOGS_STORAGE_KEY = "ami_2026_access_logs_segmented";
 
     /* ===== ABAS DO ARQUIVO bd_ami.xlsx ===== */
     const SHEET_CONTRATADA = "contratada";
@@ -727,7 +784,6 @@
       [SHEET_MUNICIPAL]:  "Escolas Municipais"
     };
 
-    /* PATCH 5: 1000px (margem segura em A4 paisagem) */
     const REPORT_WIDTH = 1000;
 
     /* ============================================================
@@ -884,6 +940,51 @@
     }
 
     /* ============================================================
+       MONITOR DE ACESSOS SEGMENTADOS
+       ============================================================ */
+    function recordAccessLog(user, escola, role) {
+      const logs = JSON.parse(localStorage.getItem(LOGS_STORAGE_KEY) || "[]");
+      const now = new Date();
+      const dataStr = now.toLocaleDateString("pt-BR");
+      const horaStr = now.toLocaleTimeString("pt-BR");
+
+      logs.unshift({
+        data: dataStr,
+        hora: horaStr,
+        user: user,
+        escola: role === "master" ? "Administrador Geral" : (escola || user)
+      });
+
+      localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logs));
+    }
+
+    function renderAccessLogsTable() {
+      const logs = JSON.parse(localStorage.getItem(LOGS_STORAGE_KEY) || "[]");
+      const tbody = $("tbodyAccessLogs");
+      if (!tbody) return;
+      if (!logs.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Nenhum acesso registrado até o momento.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = logs.map((l, index) => `
+        <tr>
+          <td><span class="text-muted fw-bold">#${logs.length - index}</span></td>
+          <td>${escapeHtml(l.data)}</td>
+          <td>${escapeHtml(l.hora)}</td>
+          <td><strong>${escapeHtml(l.user)}</strong></td>
+          <td>${escapeHtml(l.escola)}</td>
+        </tr>
+      `).join("");
+    }
+
+    window.clearAccessLogs = () => {
+      if (confirm("Deseja limpar todo o histórico de acessos segmentados?")) {
+        localStorage.removeItem(LOGS_STORAGE_KEY);
+        renderAccessLogsTable();
+      }
+    };
+
+    /* ============================================================
        LOGIN
        ============================================================ */
     async function loadLoginSheet() {
@@ -953,6 +1054,7 @@
 
         session = result.session;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        recordAccessLog(session.inep, session.escola, session.role);
         await enterDashboard();
       } finally {
         btn.disabled = false;
@@ -966,12 +1068,19 @@
 
       const chip = $("userChip");
       chip.hidden = false;
-      if (session.role === "master") {
+      const isAdmin = session.role === "master";
+
+      document.querySelectorAll(".admin-only").forEach(el => {
+        el.hidden = !isAdmin;
+      });
+
+      if (isAdmin) {
         $("userName").textContent = "Administrador";
         chip.classList.add("master");
         chip.title = "Sessão de administrador · acesso a todas as escolas";
         $("sideNote").innerHTML = '<i class="bi bi-shield-lock me-1"></i> Modo administrador: selecione a rede (Contratada ou Municipal) e depois a escola/turma.';
         $("networkFilterBlock").hidden = false;
+        renderAccessLogsTable();
       } else {
         $("userName").textContent = session.escola || session.inep;
         chip.classList.remove("master");
@@ -1265,7 +1374,6 @@
       $("kpiCritical").textContent = fmt(totals[1]);
       $("kpiCriticalPct").innerHTML = `${pct(totals[1], total)}<span>do total</span>`;
 
-      /* NOVO: separação dos cards intermediário / desejável */
       $("kpiIntermediate").textContent = fmt(totals[2]);
       $("kpiIntermediatePct").innerHTML = `${pct(totals[2], total)}<span>do total</span>`;
       $("kpiDesirable").textContent = fmt(totals[3]);
@@ -1539,7 +1647,6 @@
 
       console.log(`[AMI] Gráficos recebidos: count=${countImg.length}b, percent=${percentImg.length}b`);
 
-      /* NOVO: 5 KPIs — intermediário e desejável separados */
       const kpis = [
         { label: "Total de estudantes", value: fmt(total),
           pct: `${schoolCount} ${schoolCount === 1 ? "escola" : "escolas"}`,
