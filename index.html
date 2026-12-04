@@ -682,19 +682,21 @@
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div>
                 <h5 class="fw-bold mb-0"><i class="bi bi-shield-check me-2 text-success"></i>Relatório de Monitoramento de Acessos Segmentados</h5>
-                <small class="text-muted">Registro linha a linha de cada login realizado no sistema (data, hora, usuário/escola), sem acumular contadores</small>
+                <small class="text-muted">Registro linha a linha de cada login realizado no sistema (data, hora, perfil, usuário e escola)</small>
               </div>
-              <button class="btn-soft btn-sm" onclick="clearAccessLogs()"><i class="bi bi-trash me-1"></i> Limpar Histórico de Acessos</button>
+              <button class="btn-soft btn-sm" onclick="clearAccessLogs()"><i class="bi bi-trash me-1"></i> Limpar Todo o Histórico</button>
             </div>
             <div class="table-responsive">
               <table class="table table-striped align-middle">
                 <thead>
                   <tr>
                     <th>#</th>
-                    <th>Data do Acesso</th>
-                    <th>Hora do Acesso</th>
+                    <th>Data</th>
+                    <th>Hora</th>
+                    <th>Perfil</th>
                     <th>Usuário / INEP</th>
-                    <th>Escola / Perfil Autenticado</th>
+                    <th>Escola / Identificação</th>
+                    <th class="text-end">Ações</th>
                   </tr>
                 </thead>
                 <tbody id="tbodyAccessLogs"></tbody>
@@ -723,6 +725,7 @@
     <div vw-plugin-wrapper><div class="vw-plugin-top-wrapper"></div></div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -773,7 +776,7 @@
     };
     const SESSION_KEY = "ami-session";
     const SIDEBAR_KEY = "ami-sidebar-collapsed";
-    const LOGS_STORAGE_KEY = "ami_2026_access_logs_segmented";
+    const LOGS_STORAGE_KEY = "ami_2026_access_logs_segmented_v2";
 
     /* ===== ABAS DO ARQUIVO bd_ami.xlsx ===== */
     const SHEET_CONTRATADA = "contratada";
@@ -940,7 +943,7 @@
     }
 
     /* ============================================================
-       MONITOR DE ACESSOS SEGMENTADOS
+       MONITOR DE ACESSOS SEGMENTADOS COM EXCLUSÃO INDIVIDUAL
        ============================================================ */
     function recordAccessLog(user, escola, role) {
       const logs = JSON.parse(localStorage.getItem(LOGS_STORAGE_KEY) || "[]");
@@ -949,10 +952,12 @@
       const horaStr = now.toLocaleTimeString("pt-BR");
 
       logs.unshift({
+        id: "log_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         data: dataStr,
         hora: horaStr,
+        role: role === "master" ? "Administrador" : "Escola",
         user: user,
-        escola: role === "master" ? "Administrador Geral" : (escola || user)
+        escola: role === "master" ? "Acesso Geral (Admin)" : (escola || user)
       });
 
       localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logs));
@@ -963,7 +968,7 @@
       const tbody = $("tbodyAccessLogs");
       if (!tbody) return;
       if (!logs.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Nenhum acesso registrado até o momento.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Nenhum acesso registrado até o momento.</td></tr>';
         return;
       }
       tbody.innerHTML = logs.map((l, index) => `
@@ -971,11 +976,24 @@
           <td><span class="text-muted fw-bold">#${logs.length - index}</span></td>
           <td>${escapeHtml(l.data)}</td>
           <td>${escapeHtml(l.hora)}</td>
+          <td><span class="badge ${l.role === 'Administrador' ? 'bg-warning text-dark' : 'bg-primary'}">${escapeHtml(l.role)}</span></td>
           <td><strong>${escapeHtml(l.user)}</strong></td>
           <td>${escapeHtml(l.escola)}</td>
+          <td class="text-end">
+            <button class="btn btn-sm btn-outline-danger" onclick="window.deleteAccessLog('${l.id}')" title="Excluir este acesso">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
         </tr>
       `).join("");
     }
+
+    window.deleteAccessLog = (id) => {
+      let logs = JSON.parse(localStorage.getItem(LOGS_STORAGE_KEY) || "[]");
+      logs = logs.filter(l => l.id !== id);
+      localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logs));
+      renderAccessLogsTable();
+    };
 
     window.clearAccessLogs = () => {
       if (confirm("Deseja limpar todo o histórico de acessos segmentados?")) {
@@ -1054,7 +1072,10 @@
 
         session = result.session;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        
+        // REGISTRA O ACESSO INDIVIDUALMENTE COM HORA, DATA E PERFIL
         recordAccessLog(session.inep, session.escola, session.role);
+
         await enterDashboard();
       } finally {
         btn.disabled = false;
