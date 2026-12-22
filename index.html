@@ -284,6 +284,18 @@
       right:-1.8rem; bottom:-2.2rem; background: var(--tint);
     }
 
+    /* KPI COMPARAÇÃO */
+    .kpi-compare { padding: 1rem 1.1rem 1.15rem; }
+    .kpi-compare .compare-row { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; margin-top: .8rem; }
+    .kpi-compare .compare-cell { background: var(--canvas); border-radius: .55rem; padding: .45rem .55rem; border: 1px solid var(--line); }
+    .kpi-compare .compare-year { font-size: .62rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+    .kpi-compare .compare-val { font-size: 1.05rem; font-weight: 800; line-height: 1.15; margin-top: .1rem; }
+    .kpi-compare .compare-delta { margin-top: .6rem; font-size: .76rem; font-weight: 800; display: inline-flex; align-items: center; gap: .3rem; padding: .22rem .5rem; border-radius: .45rem; }
+    .kpi-compare .compare-delta.pos { background: #e6f4ec; color: #0f5e3c; }
+    .kpi-compare .compare-delta.neg { background: #fdecec; color: #a93226; }
+    html[data-theme="dark"] .kpi-compare .compare-delta.pos { background: #163b2a; color: #7fc79b; }
+    html[data-theme="dark"] .kpi-compare .compare-delta.neg { background: #451818; color: #f5a5a5; }
+
     .charts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.4rem; }
     .chart-card { padding: 1.2rem 1.2rem .9rem; min-width: 0; }
     .chart-header { display:flex; justify-content:space-between; align-items:flex-start; gap:.8rem; }
@@ -344,10 +356,9 @@
       transition: opacity .28s ease;
     }
 
-    /* Admin-only helper for tabs */
     .admin-only[hidden] { display: none !important; }
 
-    /* NAVEGAÇÃO POR ABAS DO ADMINISTRADOR */
+    /* NAVEGAÇÃO POR ABAS */
     .nav-tabs { border-bottom: 2px solid var(--line); margin-bottom: 1.4rem; gap: .5rem; }
     .nav-tabs .nav-link {
       font-weight: 700; color: var(--muted); border: 0; border-bottom: 3px solid transparent;
@@ -356,26 +367,13 @@
     .nav-tabs .nav-link:hover { color: var(--ink); background: rgba(66,100,198,.05); }
     .nav-tabs .nav-link.active { color: var(--blue); background: var(--card); border-bottom: 3px solid var(--blue); }
 
-    /* ============================================================
-       PDF Host
-       ============================================================ */
-    #pdfReportHost {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 1000px;
-      height: auto;
-      z-index: 45;
-      background: #ffffff;
-      margin: 0;
-      padding: 0;
-      pointer-events: none;
-    }
-    #pdfReportHost > #pdfReport {
-      background: #ffffff;
-      margin: 0;
-      padding: 0;
-    }
+    /* Comparação - controles */
+    .compare-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: end; }
+    .compare-controls .filter-label { color: var(--muted); font-weight: 800; font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; }
+    .compare-controls .form-select { border-radius: .7rem; min-height: 2.8rem; font-weight: 700; background: var(--canvas); border: 1px solid var(--line); color: var(--ink); }
+
+    #pdfReportHost { position: absolute; top: 0; left: 0; width: 1000px; height: auto; z-index: 45; background: #ffffff; margin: 0; padding: 0; pointer-events: none; }
+    #pdfReportHost > #pdfReport { background: #ffffff; margin: 0; padding: 0; }
 
     @media (min-width: 761px) {
       .app-shell.sidebar-collapsed .sidebar { transform: translateX(-100%); }
@@ -413,6 +411,7 @@
       .chart-card, .table-card { padding: 1rem; }
       .chart-wrap { height: 280px; }
       .user-chip { max-width: 160px; font-size: .78rem; }
+      .compare-controls { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 420px) {
@@ -489,6 +488,15 @@
           <select class="form-select" id="classFilter" disabled><option value="">Todas as turmas</option></select>
         </div>
       </div>
+
+      <!-- NOVO: filtro por Edição (Ano) -->
+      <div class="filter-block" id="yearFilterBlock">
+        <label class="filter-label" for="yearFilter"><i class="bi bi-calendar3 me-1"></i>Edição (Ano)</label>
+        <select class="form-select" id="yearFilter">
+          <option value="">Todas as edições</option>
+        </select>
+      </div>
+
       <div class="side-note" id="sideNote">
         <i class="bi bi-info-circle me-1"></i> Os filtros são integrados. Ao selecionar uma escola, a lista de turmas é atualizada e todos os indicadores e gráficos são recalculados.
       </div>
@@ -535,16 +543,22 @@
         <span>Carregando a base de dados bd_ami.xlsx...</span>
       </div>
 
-      <!-- NAVEGAÇÃO POR ABAS DO ADMINISTRADOR -->
-      <ul class="nav nav-tabs admin-only" id="adminTabs" role="tablist" hidden>
+      <!-- NAVEGAÇÃO POR ABAS (visível para todos; aba de logs é admin-only) -->
+      <ul class="nav nav-tabs" id="adminTabs" role="tablist">
         <li class="nav-item" role="presentation">
           <button class="nav-link active" id="tab-dash-btn" data-bs-toggle="tab" data-bs-target="#pane-dash" type="button" role="tab">
             <i class="bi bi-speedometer2 me-1"></i> Painel de Indicadores
           </button>
         </li>
+        <!-- NOVA ABA: COMPARAÇÃO DE EDIÇÕES (visível para ADMIN e ESCOLA) -->
         <li class="nav-item" role="presentation">
+          <button class="nav-link" id="tab-compare-btn" data-bs-toggle="tab" data-bs-target="#pane-compare" type="button" role="tab">
+            <i class="bi bi-arrow-left-right me-1"></i> Comparação de Edições
+          </button>
+        </li>
+        <li class="nav-item admin-only" role="presentation" hidden>
           <button class="nav-link text-danger" id="tab-logs-btn" data-bs-toggle="tab" data-bs-target="#pane-logs" type="button" role="tab">
-            <i class="bi bi-shield-lock-fill me-1"></i> Monitor de Acessos (Segmentado)
+            <i class="bi bi-shield-lock-fill me-1"></i> Monitor de Acessos
           </button>
         </li>
       </ul>
@@ -676,7 +690,82 @@
           </section>
         </div>
 
-        <!-- ABA 2: MONITOR DE ACESSOS (ADMIN ONLY) -->
+        <!-- NOVA ABA: COMPARAÇÃO DE EDIÇÕES -->
+        <div class="tab-pane fade" id="pane-compare" role="tabpanel">
+          <div class="context-bar" id="compareCaption" style="background:#fff7e0;border-color:#f0d78a;color:#7a5a00;">
+            <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+            <span>Selecione duas edições para comparar.</span>
+          </div>
+
+          <div class="table-card" style="margin-bottom:1.2rem;">
+            <div class="compare-controls">
+              <div>
+                <label class="filter-label" for="compareBaseYear">Edição Base</label>
+                <select class="form-select" id="compareBaseYear"></select>
+              </div>
+              <div>
+                <label class="filter-label" for="compareCompYear">Edição Comparada</label>
+                <select class="form-select" id="compareCompYear"></select>
+              </div>
+            </div>
+          </div>
+
+          <section class="kpi-grid" id="kpiGridCompare" aria-label="Indicadores comparativos"></section>
+
+          <section class="charts-grid">
+            <article class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Comparativo por Nível · Colunas</div>
+                  <div class="chart-subtitle">Quantitativos absolutos — Base vs Comparada</div>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="compareColumnChart" role="img" aria-label="Gráfico de colunas comparativo entre edições"></canvas>
+              </div>
+            </article>
+
+            <article class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Composição Percentual · Stacked 100%</div>
+                  <div class="chart-subtitle">Distribuição percentual por edição</div>
+                </div>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="compareStackedChart" role="img" aria-label="Gráfico de barras empilhadas 100% por edição"></canvas>
+              </div>
+            </article>
+          </section>
+
+          <section class="table-card">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div>
+                <div class="section-heading">Variação por Escola</div>
+                <div class="section-caption">Comparativo entre edições (Δ p.p. e Δ % sobre % Desejável)</div>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table align-middle">
+                <thead>
+                  <tr>
+                    <th>Escola</th>
+                    <th class="text-end">% Desejável (Base)</th>
+                    <th class="text-end">% Desejável (Comp.)</th>
+                    <th class="text-end">Δ (p.p.)</th>
+                    <th class="text-end">Δ %</th>
+                    <th class="text-end">Total Base</th>
+                    <th class="text-end">Total Comp.</th>
+                    <th class="text-end">Tendência</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyCompare"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <!-- ABA 3: MONITOR DE ACESSOS (ADMIN ONLY) -->
         <div class="tab-pane fade admin-only" id="pane-logs" role="tabpanel" hidden>
           <div class="table-card">
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -766,6 +855,8 @@
     const DL_TEXT = ["#ffffff", "#2a2a2a", "#0a2e1e", "#ffffff"];
     const LABELS = ["Abaixo do crítico", "Crítico", "Intermediário", "Desejável"];
     const FIELDS = ["ABAIXO_CRITICO", "CRITICO", "INTERMEDIARIO", "DESEJAVEL"];
+
+    /* Campos obrigatórios (validados) */
     const FIELD_ALIASES = {
       LOCAL:          ["LOCAL", "CRECHE", "ESCOLA", "UNIDADE", "SETOR", "ESTABELECIMENTO", "NOME"],
       TURMA:          ["TURMA", "CLASSE", "GRUPO", "SALA"],
@@ -774,6 +865,13 @@
       INTERMEDIARIO:  ["INTERMEDIARIO"],
       DESEJAVEL:      ["DESEJAVEL"]
     };
+
+    /* NOVOS campos opcionais (não quebram se ausentes) */
+    const OPTIONAL_ALIASES = {
+      ANO:            ["ANO", "EDICAO", "EDIÇÃO", "ANOCICLO", "EDITION", "ANOLETIVO"],
+      ADMINISTRATIVO: ["ADMINISTRATIVO", "ADMIN", "REDE", "TIPO", "TIPO_REDE", "VINCULO"]
+    };
+
     const SESSION_KEY = "ami-session";
     const SIDEBAR_KEY = "ami-sidebar-collapsed";
     const LOGS_STORAGE_KEY = "ami_2026_access_logs_segmented_v2";
@@ -786,6 +884,10 @@
       [SHEET_CONTRATADA]: "Creches Contratadas",
       [SHEET_MUNICIPAL]:  "Escolas Municipais"
     };
+    const SHEET_ADMIN_LABELS = {
+      [SHEET_CONTRATADA]: "Contratada",
+      [SHEET_MUNICIPAL]:  "Municipal"
+    };
 
     const REPORT_WIDTH = 1000;
 
@@ -794,6 +896,7 @@
        ============================================================ */
     let records = [], filteredRecords = [];
     let countChart = null, percentChart = null;
+    let compareColumnChart = null, compareStackedChart = null;
     let currentFileName = FILE_NAME;
     let session = null;
     let loginUsers = [];
@@ -921,7 +1024,6 @@
       const isFile = location.protocol === "file:";
       const reason = err?.message || String(err);
       let hint = "";
-
       if (isFile) {
         hint = "Você está abrindo o HTML diretamente (protocolo file://). " +
                "Navegadores modernos bloqueiam por segurança o carregamento de arquivos locais via JavaScript. " +
@@ -937,14 +1039,13 @@
     }
 
     /* ============================================================
-       MONITOR DE ACESSOS SEGMENTADOS COM EXCLUSÃO INDIVIDUAL
+       MONITOR DE ACESSOS SEGMENTADOS
        ============================================================ */
     function recordAccessLog(user, escola, role) {
       const logs = JSON.parse(localStorage.getItem(LOGS_STORAGE_KEY) || "[]");
       const now = new Date();
       const dataStr = now.toLocaleDateString("pt-BR");
       const horaStr = now.toLocaleTimeString("pt-BR");
-
       logs.unshift({
         id: "log_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
         data: dataStr,
@@ -953,7 +1054,6 @@
         user: user,
         escola: role === "master" ? "Acesso Geral (Admin)" : (escola || user)
       });
-
       localStorage.setItem(LOGS_STORAGE_KEY, JSON.stringify(logs));
     }
 
@@ -1026,12 +1126,10 @@
       const user = cleanText(userInput);
       const pass = String(passInput ?? "");
 
-      // 1. Validação interna do Administrador
       if (user.toLowerCase() === MASTER_USER.toLowerCase() && pass === MASTER_PASS) {
         return { ok: true, session: { role: "master", inep: MASTER_USER, escola: null } };
       }
 
-      // 2. Validação baseada na planilha login.xlsx para as Escolas
       const u = loginUsers.find(x => x.INEP.toLowerCase() === user.toLowerCase());
       if (!u) return { ok: false, msg: "Usuário/INEP não encontrado na base de acesso de escolas." };
       if (!u.ESCOLA) return { ok: false, msg: "Escola sem nome associado no cadastro. Contate o administrador." };
@@ -1052,7 +1150,6 @@
         const userInput = $("loginUser").value;
         const passInput = $("loginPass").value;
 
-        // Se for admin, valida direto sem precisar checar a planilha de escolas
         if (cleanText(userInput).toLowerCase() === MASTER_USER.toLowerCase() && passInput === MASTER_PASS) {
           session = { role: "master", inep: MASTER_USER, escola: null };
           sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
@@ -1060,7 +1157,6 @@
           return;
         }
 
-        // Garante que a planilha de login está carregada para validar as escolas
         if (!loginUsers.length) {
           const success = await loadLoginSheet();
           if (!success) {
@@ -1080,7 +1176,6 @@
 
         session = result.session;
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-        
         await enterDashboard();
       } finally {
         btn.disabled = false;
@@ -1153,7 +1248,7 @@
       return workbook.Sheets[name];
     }
 
-    function normalizeRows(jsonRows) {
+    function normalizeRows(jsonRows, sheetName = "") {
       if (!jsonRows.length) throw new Error("A primeira aba da planilha está vazia.");
       const mapped = jsonRows.map(raw => {
         const obj = {};
@@ -1177,10 +1272,15 @@
         );
       }
 
+      const inferredAdmin = sheetName === SHEET_MUNICIPAL ? "Municipal"
+        : sheetName === SHEET_CONTRATADA ? "Contratada" : "";
+
       const normalized = mapped.map((r, index) => {
         const item = {
           LOCAL: cleanText(pickField(r, FIELD_ALIASES.LOCAL)),
-          TURMA: cleanText(pickField(r, FIELD_ALIASES.TURMA))
+          TURMA: cleanText(pickField(r, FIELD_ALIASES.TURMA)),
+          ANO: cleanText(pickField(r, OPTIONAL_ALIASES.ANO)),
+          ADMINISTRATIVO: cleanText(pickField(r, OPTIONAL_ALIASES.ADMINISTRATIVO)) || inferredAdmin
         };
         FIELDS.forEach(field => {
           item[field] = parseNumber(pickField(r, FIELD_ALIASES[field]));
@@ -1251,6 +1351,61 @@
       if (classes.includes(previous)) classSelect.value = previous;
     }
 
+    /* NOVO: popular o filtro de Edição (Ano) na sidebar */
+    function populateYearFilter() {
+      const sel = $("yearFilter");
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">Todas as edições</option>';
+      const years = [...new Set(records.map(r => r.ANO).filter(Boolean))]
+        .sort((a, b) => {
+          const na = Number(a), nb = Number(b);
+          if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+          return a.localeCompare(b, "pt-BR");
+        });
+      years.forEach(y => sel.add(new Option(y, y)));
+      if (years.includes(prev)) sel.value = prev;
+    }
+
+    /* NOVO: popular os seletores Base/Comparada da aba de comparação */
+    function populateCompareYears() {
+      const baseSel = $("compareBaseYear");
+      const compSel = $("compareCompYear");
+      if (!baseSel || !compSel) return;
+
+      const prevBase = baseSel.value;
+      const prevComp = compSel.value;
+
+      const years = [...new Set(records.map(r => r.ANO).filter(Boolean))]
+        .sort((a, b) => {
+          const na = Number(a), nb = Number(b);
+          if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+          return a.localeCompare(b, "pt-BR");
+        });
+
+      baseSel.innerHTML = "";
+      compSel.innerHTML = "";
+
+      if (years.length === 0) {
+        baseSel.innerHTML = '<option value="">Sem edições</option>';
+        compSel.innerHTML = '<option value="">Sem edições</option>';
+        return;
+      }
+
+      years.forEach(y => {
+        baseSel.add(new Option(y, y));
+        compSel.add(new Option(y, y));
+      });
+
+      if (years.length === 1) {
+        baseSel.value = years[0];
+        compSel.value = years[0];
+      } else {
+        baseSel.value = years.includes(prevBase) ? prevBase : years[years.length - 2];
+        compSel.value = years.includes(prevComp) ? prevComp : years[years.length - 1];
+      }
+    }
+
     function aggregate(list) {
       const totals = FIELDS.map(field => list.reduce((sum, row) => sum + row[field], 0));
       return { totals, total: totals.reduce((s, v) => s + v, 0) };
@@ -1267,9 +1422,9 @@
     }
 
     /* ============================================================
-       GRÁFICOS
+       GRÁFICOS (main dashboard)
        ============================================================ */
-    function chartOptions({ horizontal = false, stacked = false, percent = false } = {}) {
+    function chartOptions({ horizontal = false, stacked = false, percent = false, legend = false } = {}) {
       const t = getChartTheme();
       const valueAxis = {
         stacked, beginAtZero: true, max: percent ? 100 : undefined,
@@ -1296,7 +1451,10 @@
         interaction: { mode: "index", intersect: false },
         layout: { padding: { top: horizontal ? 8 : 30, right: 16, left: 8, bottom: 4 } },
         plugins: {
-          legend: { display: false },
+          legend: legend ? {
+            display: true, position: "top",
+            labels: { color: t.labelLight, font: { size: chartFS(12), weight: 700, family: chartFontFamily() } }
+          } : { display: false },
           datalabels: { display: true },
           tooltip: {
             backgroundColor: t.tooltipBg, padding: 12, cornerRadius: 9,
@@ -1365,6 +1523,75 @@
       wrap.style.height = Math.min(580, Math.max(300, rows * 62 + 90)) + "px";
     }
 
+    /* ============================================================
+       NOVO: GRÁFICOS DE COMPARAÇÃO
+       ============================================================ */
+    function buildCompareCharts(baseAgg, compAgg, baseYear, compYear) {
+      const t = getChartTheme();
+
+      if (compareColumnChart) { compareColumnChart.destroy(); compareColumnChart = null; }
+      compareColumnChart = new Chart($("compareColumnChart"), {
+        type: "bar",
+        data: {
+          labels: LABELS,
+          datasets: [
+            {
+              label: String(baseYear),
+              data: baseAgg.totals,
+              backgroundColor: "#9ab0dd",
+              borderRadius: 6, borderSkipped: false, maxBarThickness: 52,
+              datalabels: {
+                display: true, anchor: "end", align: "top", offset: 6, clamp: true,
+                color: t.labelLight,
+                font: { size: chartFS(14), weight: 700, family: chartFontFamily() },
+                formatter: v => (v != null && v > 0) ? fmt(v) : ""
+              }
+            },
+            {
+              label: String(compYear),
+              data: compAgg.totals,
+              backgroundColor: "#4264c6",
+              borderRadius: 6, borderSkipped: false, maxBarThickness: 52,
+              datalabels: {
+                display: true, anchor: "end", align: "top", offset: 6, clamp: true,
+                color: t.labelLight,
+                font: { size: chartFS(14), weight: 700, family: chartFontFamily() },
+                formatter: v => (v != null && v > 0) ? fmt(v) : ""
+              }
+            }
+          ]
+        },
+        options: chartOptions({ horizontal: false, stacked: false, percent: false, legend: true })
+      });
+
+      if (compareStackedChart) { compareStackedChart.destroy(); compareStackedChart = null; }
+      compareStackedChart = new Chart($("compareStackedChart"), {
+        type: "bar",
+        data: {
+          labels: [String(baseYear), String(compYear)],
+          datasets: FIELDS.map((field, i) => ({
+            label: LABELS[i],
+            data: [
+              baseAgg.total ? (baseAgg.totals[i] / baseAgg.total) * 100 : 0,
+              compAgg.total ? (compAgg.totals[i] / compAgg.total) * 100 : 0
+            ],
+            backgroundColor: COLORS[i],
+            borderRadius: 3, borderSkipped: false, maxBarThickness: 44,
+            datalabels: {
+              display: true, anchor: "center", align: "center",
+              color: DL_TEXT[i],
+              font: { size: chartFS(13), weight: 800, family: chartFontFamily() },
+              formatter: v => (v != null && v >= 5) ? v.toFixed(1).replace(".", ",") + "%" : ""
+            }
+          }))
+        },
+        options: chartOptions({ horizontal: true, stacked: true, percent: true })
+      });
+    }
+
+    /* ============================================================
+       RENDER: tabela principal
+       ============================================================ */
     function renderTable(list) {
       const tbody = $("dataTable");
       if (!list.length) {
@@ -1386,11 +1613,13 @@
       if (!records.length) return;
       const school = $("schoolFilter").value;
       const turma = $("classFilter").value;
+      const yearFilter = $("yearFilter") ? $("yearFilter").value : "";
 
       filteredRecords = records.filter(row => {
         if (!recordBelongsToSession(row)) return false;
         if (school && row.LOCAL !== school) return false;
         if (turma && row.TURMA !== turma) return false;
+        if (yearFilter && row.ANO !== yearFilter) return false;
         return true;
       });
 
@@ -1403,13 +1632,14 @@
       $("kpiBelowPct").innerHTML = `${pct(totals[0], total)}<span>do total</span>`;
       $("kpiCritical").textContent = fmt(totals[1]);
       $("kpiCriticalPct").innerHTML = `${pct(totals[1], total)}<span>do total</span>`;
-
       $("kpiIntermediate").textContent = fmt(totals[2]);
       $("kpiIntermediatePct").innerHTML = `${pct(totals[2], total)}<span>do total</span>`;
       $("kpiDesirable").textContent = fmt(totals[3]);
       $("kpiDesirablePct").innerHTML = `${pct(totals[3], total)}<span>do total</span>`;
 
-      $("selectionCaption").textContent = `${school || "Todas as escolas"} · ${turma || "Todas as turmas"}`;
+      const parts = [school || "Todas as escolas", turma || "Todas as turmas"];
+      if (yearFilter) parts.push("Edição " + yearFilter);
+      $("selectionCaption").textContent = parts.join(" · ");
       $("recordCount").textContent = `${filteredRecords.length} registro(s) · ${schoolCount} escola(s)`;
       $("countChartSubtitle").textContent =
         school ? "Comparação entre turmas da escola selecionada" : "Comparação entre escolas";
@@ -1421,6 +1651,164 @@
       buildCharts(groupData(filteredRecords, Boolean(school)));
       renderTable(filteredRecords);
       $("lastUpdate").textContent = "Dados atualizados em " + new Date().toLocaleString("pt-BR");
+
+      /* Atualiza também a aba de comparação (barato e evita estado dessincronizado) */
+      renderComparison();
+    }
+
+    /* ============================================================
+       NOVO: RENDER DA ABA DE COMPARAÇÃO
+       ============================================================ */
+    function renderComparison() {
+      const baseSel = $("compareBaseYear");
+      const compSel = $("compareCompYear");
+      const kpiGrid = $("kpiGridCompare");
+      const tbody = $("tbodyCompare");
+      const caption = $("compareCaption");
+      if (!baseSel || !compSel || !kpiGrid || !tbody || !caption) return;
+
+      const scopeRecords = records.filter(r => recordBelongsToSession(r));
+      const distinctYears = [...new Set(scopeRecords.map(r => r.ANO).filter(Boolean))];
+
+      const destroyCharts = () => {
+        if (compareColumnChart) { compareColumnChart.destroy(); compareColumnChart = null; }
+        if (compareStackedChart) { compareStackedChart.destroy(); compareStackedChart = null; }
+      };
+
+      if (distinctYears.length < 2) {
+        caption.innerHTML = '<i class="bi bi-info-circle" aria-hidden="true"></i><span>É necessário possuir pelo menos 2 edições (coluna <strong>ANO</strong>) para gerar comparativos.</span>';
+        kpiGrid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><i class="bi bi-info-circle fs-2 d-block mb-2" aria-hidden="true"></i>Sem edições suficientes para comparar.</div>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Sem dados comparativos.</td></tr>';
+        destroyCharts();
+        return;
+      }
+
+      const baseYear = baseSel.value;
+      const compYear = compSel.value;
+
+      if (!baseYear || !compYear || baseYear === compYear) {
+        caption.innerHTML = '<i class="bi bi-info-circle" aria-hidden="true"></i><span>Selecione duas edições diferentes para comparar.</span>';
+        kpiGrid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;"><i class="bi bi-info-circle fs-2 d-block mb-2" aria-hidden="true"></i>Selecione duas edições diferentes.</div>';
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Selecione duas edições diferentes.</td></tr>';
+        destroyCharts();
+        return;
+      }
+
+      const baseRecs = scopeRecords.filter(r => r.ANO === baseYear);
+      const compRecs = scopeRecords.filter(r => r.ANO === compYear);
+      const baseAgg = aggregate(baseRecs);
+      const compAgg = aggregate(compRecs);
+
+      const sheetLabel = SHEET_LABELS[activeSheet] || activeSheet;
+      caption.innerHTML = `<i class="bi bi-arrow-left-right" aria-hidden="true"></i><span>Comparando <strong>${escapeHtml(baseYear)}</strong> → <strong>${escapeHtml(compYear)}</strong> · ${escapeHtml(sheetLabel)} · ${session && session.role === "master" ? "Administrador" : "Unidade: " + escapeHtml(session ? session.escola : "")}</span>`;
+
+      /* KPI CARDS */
+      const cards = [];
+
+      const totalDelta = compAgg.total - baseAgg.total;
+      const totalDeltaPct = baseAgg.total ? (totalDelta / baseAgg.total) * 100 : 0;
+      cards.push({
+        label: "Total Estudantes",
+        baseVal: fmt(baseAgg.total),
+        compVal: fmt(compAgg.total),
+        delta: `${totalDelta >= 0 ? "+" : ""}${totalDeltaPct.toFixed(1).replace(".", ",")}%`,
+        positive: totalDelta >= 0,
+        color: "#4264c6",
+        bg: "#eaf0ff",
+        icon: "bi-people-fill"
+      });
+
+      LABELS.forEach((lbl, i) => {
+        const baseP = baseAgg.total ? (baseAgg.totals[i] / baseAgg.total) * 100 : 0;
+        const compP = compAgg.total ? (compAgg.totals[i] / compAgg.total) * 100 : 0;
+        const deltaPP = compP - baseP;
+        const isPositive = (i >= 2) ? deltaPP >= 0 : deltaPP <= 0;
+        cards.push({
+          label: lbl,
+          baseVal: baseP.toFixed(1).replace(".", ",") + "%",
+          compVal: compP.toFixed(1).replace(".", ",") + "%",
+          delta: `${deltaPP >= 0 ? "+" : ""}${deltaPP.toFixed(1).replace(".", ",")} p.p.`,
+          positive: isPositive,
+          color: COLORS[i],
+          bg: i === 0 ? "#ffefee" : i === 1 ? "#fff7e0" : i === 2 ? "#e8f6ee" : "#d4eddc",
+          icon: i === 0 ? "bi-graph-down-arrow" : i === 1 ? "bi-exclamation-triangle-fill" : i === 2 ? "bi-check2-circle" : "bi-trophy-fill"
+        });
+      });
+
+      kpiGrid.innerHTML = cards.map(c => `
+        <article class="kpi-card kpi-compare" style="--tint:${c.bg}">
+          <div class="kpi-top">
+            <div class="kpi-label">${escapeHtml(c.label)}</div>
+            <div class="kpi-icon" style="background:${c.bg};color:${c.color}" aria-hidden="true"><i class="bi ${c.icon}"></i></div>
+          </div>
+          <div class="compare-row">
+            <div class="compare-cell">
+              <div class="compare-year">${escapeHtml(baseYear)}</div>
+              <div class="compare-val" style="color:${c.color}">${c.baseVal}</div>
+            </div>
+            <div class="compare-cell">
+              <div class="compare-year">${escapeHtml(compYear)}</div>
+              <div class="compare-val" style="color:${c.color}">${c.compVal}</div>
+            </div>
+          </div>
+          <div class="compare-delta ${c.positive ? 'pos' : 'neg'}">${c.positive ? '▲' : '▼'} ${c.delta}</div>
+        </article>
+      `).join("");
+
+      buildCompareCharts(baseAgg, compAgg, baseYear, compYear);
+      renderCompareTable(baseRecs, compRecs);
+    }
+
+    function renderCompareTable(baseRecs, compRecs) {
+      const tbody = $("tbodyCompare");
+      if (!tbody) return;
+
+      const groupBySchool = (list) => {
+        const map = new Map();
+        list.forEach(r => {
+          if (!map.has(r.LOCAL)) map.set(r.LOCAL, FIELDS.map(() => 0));
+          FIELDS.forEach((f, i) => map.get(r.LOCAL)[i] += r[f]);
+        });
+        return map;
+      };
+
+      const baseMap = groupBySchool(baseRecs);
+      const compMap = groupBySchool(compRecs);
+      const schools = [...new Set([...baseMap.keys(), ...compMap.keys()])]
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+      if (!schools.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Sem dados para as edições selecionadas.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = schools.map(school => {
+        const base = baseMap.get(school) || FIELDS.map(() => 0);
+        const comp = compMap.get(school) || FIELDS.map(() => 0);
+        const baseTot = base.reduce((a, b) => a + b, 0);
+        const compTot = comp.reduce((a, b) => a + b, 0);
+        const baseDesPct = baseTot ? (base[3] / baseTot) * 100 : 0;
+        const compDesPct = compTot ? (comp[3] / compTot) * 100 : 0;
+        const deltaPP = compDesPct - baseDesPct;
+        const deltaPct = baseDesPct ? (deltaPP / baseDesPct) * 100 : 0;
+
+        let trend = "→", trendColor = "#5a6779";
+        if (deltaPP > 1) { trend = "▲"; trendColor = "#0f5e3c"; }
+        else if (deltaPP < -1) { trend = "▼"; trendColor = "#d93b3b"; }
+
+        return `
+          <tr>
+            <td class="school-cell">${escapeHtml(school)}</td>
+            <td class="num">${baseDesPct.toFixed(1).replace(".", ",")}%</td>
+            <td class="num">${compDesPct.toFixed(1).replace(".", ",")}%</td>
+            <td class="num fw-bold" style="color:${deltaPP >= 0 ? '#0f5e3c' : '#d93b3b'};">${deltaPP >= 0 ? '+' : ''}${deltaPP.toFixed(1).replace(".", ",")} p.p.</td>
+            <td class="num" style="color:${deltaPct >= 0 ? '#0f5e3c' : '#d93b3b'};">${baseDesPct ? ((deltaPct >= 0 ? '+' : '') + deltaPct.toFixed(1).replace(".", ",") + '%') : '—'}</td>
+            <td class="num">${fmt(baseTot)}</td>
+            <td class="num">${fmt(compTot)}</td>
+            <td class="num" style="color:${trendColor}; font-size:1.2rem; font-weight:800;">${trend}</td>
+          </tr>
+        `;
+      }).join("");
     }
 
     /* ============================================================
@@ -1442,8 +1830,9 @@
           throw new Error("Ambas as abas (contratada e municipal) estão vazias.");
         }
 
-        recordsBySheet[SHEET_CONTRATADA] = rowsContratada.length ? normalizeRows(rowsContratada) : [];
-        recordsBySheet[SHEET_MUNICIPAL]  = rowsMunicipal.length  ? normalizeRows(rowsMunicipal)  : [];
+        /* Passa o nome da aba para inferir ADMINISTRATIVO quando a coluna estiver ausente */
+        recordsBySheet[SHEET_CONTRATADA] = rowsContratada.length ? normalizeRows(rowsContratada, SHEET_CONTRATADA) : [];
+        recordsBySheet[SHEET_MUNICIPAL]  = rowsMunicipal.length  ? normalizeRows(rowsMunicipal,  SHEET_MUNICIPAL)  : [];
 
         const isAdmin = session?.role === "master";
         const networkBlock  = $("networkFilterBlock");
@@ -1470,6 +1859,8 @@
         records = recordsBySheet[activeSheet] || [];
         currentFileName = FILE_NAME;
         populateSchools();
+        populateYearFilter();
+        populateCompareYears();
         render();
 
         const totalContratada = recordsBySheet[SHEET_CONTRATADA].length;
@@ -1482,11 +1873,19 @@
             ? ` · ${session.escola}`
             : "";
 
+        const yearsInSheet = [...new Set(records.map(r => r.ANO).filter(Boolean))]
+          .sort((a, b) => Number(a) - Number(b) || a.localeCompare(b));
+        const yearsInfo = yearsInSheet.length > 1
+          ? ` · ${yearsInSheet.length} edições (${yearsInSheet[0]}…${yearsInSheet[yearsInSheet.length - 1]})`
+          : yearsInSheet.length === 1
+            ? ` · edição ${yearsInSheet[0]}`
+            : "";
+
         setStatus(
           `Base carregada: ${currentFileName} · ${totalGeral} registros totais ` +
           `(${totalContratada} em "${SHEET_LABELS[SHEET_CONTRATADA]}" + ${totalMunicipal} em "${SHEET_LABELS[SHEET_MUNICIPAL]}") · ` +
           `Exibindo ${sheetLabel}: ${records.length} registros · ` +
-          `${new Set(records.map(r => r.LOCAL)).size} escolas${roleInfo}.`,
+          `${new Set(records.map(r => r.LOCAL)).size} escolas${yearsInfo}${roleInfo}.`,
           "success"
         );
       } catch (error) {
@@ -2084,6 +2483,8 @@
       activeSheet = (value === SHEET_MUNICIPAL) ? SHEET_MUNICIPAL : SHEET_CONTRATADA;
       records = recordsBySheet[activeSheet] || [];
       populateSchools();
+      populateYearFilter();
+      populateCompareYears();
       render();
       setStatus(
         `Exibindo ${SHEET_LABELS[activeSheet]} · ${records.length} registros · ` +
@@ -2095,12 +2496,26 @@
     $("schoolFilter").addEventListener("change", () => { populateClasses(); render(); });
     $("classFilter").addEventListener("change", render);
 
+    /* NOVO: filtro ano (sidebar) */
+    $("yearFilter")?.addEventListener("change", render);
+
+    /* NOVO: seletores da aba de comparação */
+    $("compareBaseYear")?.addEventListener("change", renderComparison);
+    $("compareCompYear")?.addEventListener("change", renderComparison);
+
+    /* NOVO: re-render ao mostrar a aba (corrige dimensões do Chart.js em containers ocultos) */
+    $("tab-compare-btn")?.addEventListener("shown.bs.tab", () => {
+      renderComparison();
+    });
+
     $("resetFilters").addEventListener("click", () => {
       if (session && session.role === "school") {
         $("classFilter").value = "";
+        if ($("yearFilter")) $("yearFilter").value = "";
         render();
       } else {
         $("schoolFilter").value = "";
+        if ($("yearFilter")) $("yearFilter").value = "";
         populateClasses();
         render();
       }
@@ -2134,11 +2549,11 @@
 
     $("exportCsv").addEventListener("click", () => {
       if (!filteredRecords.length) { setStatus("Não há registros para exportar.", "error"); return; }
-      const header = ["LOCAL", "TURMA", ...FIELDS, "TOTAL"];
+      const header = ["LOCAL", "TURMA", "ANO", "ADMINISTRATIVO", ...FIELDS, "TOTAL"];
       const lines = [
         header,
         ...filteredRecords.map(r => [
-          r.LOCAL, r.TURMA,
+          r.LOCAL, r.TURMA, r.ANO, r.ADMINISTRATIVO,
           ...FIELDS.map(f => r[f]),
           FIELDS.reduce((a, f) => a + r[f], 0)
         ])
@@ -2168,7 +2583,6 @@
       applyDyslexia(localStorage.getItem("ami-dyslexia") === "1");
       applyFontSize(localStorage.getItem("ami-fs") || "md");
 
-      // Carrega o arquivo de login na inicialização para popular os dados das escolas
       await loadLoginSheet();
 
       const saved = sessionStorage.getItem(SESSION_KEY);
